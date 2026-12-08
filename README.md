@@ -54,23 +54,106 @@ flowchart TD
 
 ## 4. Problem Statement
 
-To be completed after further discovery and clarification of my partner's main challenges.
+## 4. Problem Statement
+
+My project partner currently manages client appointments through WhatsApp and personal notes. Clients must contact her to ask about availability, and she has to manually check her records before confirming appointments.
+
+This process can make appointment management time-consuming because booking requests, availability, and confirmed appointments are handled manually.
+
+I want to create a simple appointment management system that allows clients to view available dates and submit booking requests while giving my project partner a central place to manage requests, confirm appointments, and update her availability.
 
 ## 5. Existing vs Desired Solutions
 
-To be completed after confirming my partner's current difficulties and desired improvements.
+## 5. Existing vs Desired Solutions
+
+### Existing Solution
+
+My project partner currently uses WhatsApp to receive appointment requests and personal notes to keep track of confirmed bookings. Clients have to contact her directly to check availability, and she manually manages appointment requests and updates her records.
+
+### Desired Solution
+
+I want to create a simple appointment management website where:
+
+- Clients can view available dates and times without having to contact her first.
+- Clients can select a service and preferred appointment time.
+- Clients can enter their name and contact number.
+- Clients can use a notes section to briefly describe the service they want.
+- My project partner can view incoming requests and client details in one dashboard.
+- She can approve or decline appointment requests.
+- She can view confirmed appointments in one place.
+- She can mark dates and times as unavailable to prevent scheduling conflicts.
+
+The goal is to make the booking process more organized and reduce the amount of manual appointment management.
 
 ## 6. Features & Benefits
 
-To be finalized based on my partner's feedback and the problems identified during discovery.
+## 6. Features & Benefits
+
+### Client Features
+
+- View available appointment dates and time slots.
+- Select a preferred appointment date and time.
+- Choose the type of service they want.
+- Enter their full name and contact number.
+- Add a short note describing the service they need.
+- Submit an appointment request.
+- Receive an email confirmation when their appointment is approved.
+
+### Business Owner Features
+
+- Access a simple appointment management dashboard.
+- Choose which days to accept appointments.
+- Set the number of appointments available for each day.
+- Create specific appointment time slots.
+- Mark individual dates or times as unavailable.
+- View incoming appointment requests and client details.
+- Approve or decline appointment requests.
+- View and manage confirmed appointments.
+
+### Benefits
+
+- Makes it easier for clients to request appointments.
+- Reduces the need for clients to contact the business just to check availability.
+- Helps organize appointment requests and confirmed bookings.
+- Gives the business owner control over her daily schedule.
+- Helps prevent scheduling conflicts and double bookings.
+- Reduces manual work involved in managing appointments.
 
 ## 7. Tech Stack & Architecture
 
-To be completed after deciding on the simplest suitable technical approach.
+## 7. Tech Stack & Architecture
+
+### Technology Stack
+
+- **React:** To build the client booking page and business owner dashboard.
+- **Vite:** To set up and run the React application.
+- **CSS:** To style the application and make it responsive on phones and computers.
+- **Firebase Realtime Database:** To store appointment requests, confirmed bookings, and available time slots.
+- **Firebase Authentication:** To secure the business owner's dashboard.
+
+### Application Architecture
+
+The application will have two main views: a client booking page and a private business owner dashboard.
+
+Clients will use the booking page to view available appointment slots and submit requests with their contact information and service details. The requests will be stored in Firebase.
+
+The business owner will use the dashboard to manage availability, review appointment requests, and approve or decline bookings. Changes to availability and appointment status will be reflected in the booking page.
+
+The application will be built as a mobile-friendly web application that can be accessed through a link on phones and computers.
 
 ## 8. Solution Brief
 
-To be completed after agreeing on the proposed solution with my partner.
+## 8. Solution Brief
+
+I plan to develop a simple, mobile-friendly appointment management website for my project partner's beauty business.
+
+The website will have two main views. The client booking page will allow clients to view available dates and times, select a service, enter their name and contact number, add a short description of what they need, and submit an appointment request.
+
+The business owner will have a private dashboard where she can manage her availability, choose the days and times she wants to accept appointments, set the number of available appointment slots, and review incoming requests. She will also be able to approve or decline requests and manage confirmed appointments.
+
+Once an appointment is approved, the selected time slot will no longer appear as available to other clients.
+
+My goal is to create a straightforward system that makes appointment scheduling easier for both the business owner and her clients without adding unnecessary features.
 
 ## 9. Demo
 
