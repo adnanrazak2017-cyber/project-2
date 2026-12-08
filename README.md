@@ -54,15 +54,11 @@ flowchart TD
 
 ## 4. Problem Statement
 
-## 4. Problem Statement
-
 My project partner currently manages client appointments through WhatsApp and personal notes. Clients must contact her to ask about availability, and she has to manually check her records before confirming appointments.
 
 This process can make appointment management time-consuming because booking requests, availability, and confirmed appointments are handled manually.
 
 I want to create a simple appointment management system that allows clients to view available dates and submit booking requests while giving my project partner a central place to manage requests, confirm appointments, and update her availability.
-
-## 5. Existing vs Desired Solutions
 
 ## 5. Existing vs Desired Solutions
 
@@ -84,8 +80,6 @@ I want to create a simple appointment management website where:
 - She can mark dates and times as unavailable to prevent scheduling conflicts.
 
 The goal is to make the booking process more organized and reduce the amount of manual appointment management.
-
-## 6. Features & Benefits
 
 ## 6. Features & Benefits
 
@@ -121,8 +115,6 @@ The goal is to make the booking process more organized and reduce the amount of 
 
 ## 7. Tech Stack & Architecture
 
-## 7. Tech Stack & Architecture
-
 ### Technology Stack
 
 - **React:** To build the client booking page and business owner dashboard.
@@ -140,8 +132,6 @@ Clients will use the booking page to view available appointment slots and submit
 The business owner will use the dashboard to manage availability, review appointment requests, and approve or decline bookings. Changes to availability and appointment status will be reflected in the booking page.
 
 The application will be built as a mobile-friendly web application that can be accessed through a link on phones and computers.
-
-## 8. Solution Brief
 
 ## 8. Solution Brief
 
