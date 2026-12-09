@@ -42,6 +42,7 @@ function generateTimeSlots(startTime, endTime) {
 
 function formatTime(time) {
   if (!time) return "";
+
   const [hours, minutes] = time.split(":").map(Number);
   const date = new Date(2000, 0, 1, hours, minutes);
 
@@ -65,6 +66,15 @@ function OwnerDashboard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [today, setToday] = useState(getToday());
+
+  useEffect(() => {
+    const updateToday = () => setToday(getToday());
+
+    const interval = setInterval(updateToday, 60000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     let unsubscribeRequests;
@@ -164,6 +174,11 @@ function OwnerDashboard() {
       return;
     }
 
+    if (selectedDate < today) {
+      setError("You cannot save availability for a past date.");
+      return;
+    }
+
     if (enabled && (!startTime || !endTime || startTime >= endTime)) {
       setError("Please choose a valid starting and ending time.");
       return;
@@ -189,11 +204,11 @@ function OwnerDashboard() {
   async function updateStatus(id, status) {
     try {
       const request = requests.find((item) => item.id === id);
-  
+
       if (!request) return;
-  
+
       const slotId = `${request.date}_${request.time.replace(":", "-")}`;
-  
+
       await Promise.all([
         update(ref(database, `bookingRequests/${id}`), { status }),
         update(ref(database, `slotReservations/${slotId}`), { status }),
@@ -203,30 +218,31 @@ function OwnerDashboard() {
       setError("Unable to update the appointment. Please try again.");
     }
   }
+
   const pendingRequests = requests.filter(
     (request) => request.status === "pending"
   );
-  
+
   const confirmedRequests = requests.filter(
     (request) => request.status === "approved"
   );
-  
+
   const historyRequests = requests.filter(
     (request) => request.status === "declined"
   );
-  const pendingCount = requests.filter(
-    (request) => request.status === "pending"
-  ).length;
 
-  const confirmedCount = requests.filter(
-    (request) => request.status === "approved"
-  ).length;
+  const pendingCount = pendingRequests.length;
+  const confirmedCount = confirmedRequests.length;
 
-  const availableDays = Object.values(availability).filter(
-    (day) => day.enabled
-  ).length;
+  const savedDates = Object.keys(availability)
+    .filter((date) => {
+      const day = availability[date];
 
-  const savedDates = Object.keys(availability).sort();
+      return date >= today && day?.enabled === true;
+    })
+    .sort();
+
+  const availableDays = savedDates.length;
 
   if (!user) {
     return (
@@ -273,20 +289,20 @@ function OwnerDashboard() {
 
   return (
     <div className="dashboard">
-    <header className="dashboard-header">
-      <div className="owner-brand">
-        <img src={logo} alt="SS Beauty Zone Logo" className="owner-logo" />
-  
-        <div>
-          <h1>SS Beauty Zone</h1>
-          <p>Owner Dashboard</p>
+      <header className="dashboard-header">
+        <div className="owner-brand">
+          <img src={logo} alt="SS Beauty Zone Logo" className="owner-logo" />
+
+          <div>
+            <h1>SS Beauty Zone</h1>
+            <p>Owner Dashboard</p>
+          </div>
         </div>
-      </div>
-  
-      <button className="logout-button" onClick={handleLogout}>
-        Log Out
-      </button>
-    </header>
+
+        <button className="logout-button" onClick={handleLogout}>
+          Log Out
+        </button>
+      </header>
 
       <main className="dashboard-content">
         <div className="dashboard-welcome">
@@ -321,7 +337,7 @@ function OwnerDashboard() {
               <input
                 id="availability-date"
                 type="date"
-                min={getToday()}
+                min={today}
                 value={selectedDate}
                 onChange={handleDateChange}
                 required
@@ -366,6 +382,7 @@ function OwnerDashboard() {
             {enabled && startTime && endTime && startTime < endTime && (
               <div className="slot-preview">
                 <h3>One-hour appointment slots</h3>
+
                 {generateTimeSlots(startTime, endTime).length === 0 ? (
                   <p>The selected hours do not create a full one-hour slot.</p>
                 ) : (
@@ -388,125 +405,137 @@ function OwnerDashboard() {
           <h3>Saved Calendar Dates</h3>
 
           {savedDates.length === 0 ? (
-            <p>No dates have been added yet.</p>
+            <p>No upcoming available dates have been added.</p>
           ) : (
             savedDates.map((date) => {
               const day = availability[date];
 
               return (
                 <div className="request-card" key={date}>
-                  <h3>{date}</h3>
-                  {day.enabled ? (
-                    <>
-                      <p>Available: {formatTime(day.startTime)} – {formatTime(day.endTime)}</p>
-                      <p>
-                        {generateTimeSlots(day.startTime, day.endTime).length} one-hour slots
-                      </p>
-                    </>
-                  ) : (
-                    <p>This day is unavailable.</p>
-                  )}
+                  <h3>
+                    {new Date(`${date}T12:00:00`).toLocaleDateString(
+                      "en-US",
+                      {
+                        weekday: "long",
+                        month: "long",
+                        day: "numeric",
+                        year: "numeric",
+                      }
+                    )}
+                  </h3>
+
+                  <p>
+                    Available: {formatTime(day.startTime)} –{" "}
+                    {formatTime(day.endTime)}
+                  </p>
+
+                  <p>
+                    {generateTimeSlots(day.startTime, day.endTime).length}{" "}
+                    one-hour slots
+                  </p>
                 </div>
               );
             })
           )}
         </section>
 
-        
-<section className="dashboard-section">
-  <h2>Manage Appointments</h2>
+        <section className="dashboard-section">
+          <h2>Manage Appointments</h2>
 
-  <div className="appointment-tabs">
-    <button
-      className={activeTab === "pending" ? "active" : ""}
-      onClick={() => setActiveTab("pending")}
-    >
-      Pending ({pendingRequests.length})
-    </button>
+          <div className="appointment-tabs">
+            <button
+              className={activeTab === "pending" ? "active" : ""}
+              onClick={() => setActiveTab("pending")}
+            >
+              Pending ({pendingRequests.length})
+            </button>
 
-    <button
-      className={activeTab === "confirmed" ? "active" : ""}
-      onClick={() => setActiveTab("confirmed")}
-    >
-      Confirmed ({confirmedRequests.length})
-    </button>
+            <button
+              className={activeTab === "confirmed" ? "active" : ""}
+              onClick={() => setActiveTab("confirmed")}
+            >
+              Confirmed ({confirmedRequests.length})
+            </button>
 
-    <button
-      className={activeTab === "history" ? "active" : ""}
-      onClick={() => setActiveTab("history")}
-    >
-      History ({historyRequests.length})
-    </button>
-  </div>
-
-  {activeTab === "pending" && (
-    <>
-      {pendingRequests.length === 0 ? (
-        <p>No pending appointment requests.</p>
-      ) : (
-        pendingRequests.map((request) => (
-          <div className="request-card" key={request.id}>
-            <h3>{request.name}</h3>
-            <p>Phone: {request.phone}</p>
-            <p>Service: {request.service}</p>
-            <p>Date: {request.date}</p>
-            <p>Time: {request.time}</p>
-            <p>Notes: {request.notes || "None"}</p>
-            <p>Status: Pending</p>
-
-            <div className="request-actions">
-              <button onClick={() => updateStatus(request.id, "approved")}>
-                Approve
-              </button>
-
-              <button onClick={() => updateStatus(request.id, "declined")}>
-                Decline
-              </button>
-            </div>
+            <button
+              className={activeTab === "history" ? "active" : ""}
+              onClick={() => setActiveTab("history")}
+            >
+              History ({historyRequests.length})
+            </button>
           </div>
-        ))
-      )}
-    </>
-  )}
 
-  {activeTab === "confirmed" && (
-    <>
-      {confirmedRequests.length === 0 ? (
-        <p>No confirmed appointments.</p>
-      ) : (
-        confirmedRequests.map((request) => (
-          <div className="request-card" key={request.id}>
-            <h3>{request.name}</h3>
-            <p>Phone: {request.phone}</p>
-            <p>Service: {request.service}</p>
-            <p>Date: {request.date}</p>
-            <p>Time: {request.time}</p>
-            <p>Status: Approved</p>
-          </div>
-        ))
-      )}
-    </>
-  )}
+          {activeTab === "pending" && (
+            <>
+              {pendingRequests.length === 0 ? (
+                <p>No pending appointment requests.</p>
+              ) : (
+                pendingRequests.map((request) => (
+                  <div className="request-card" key={request.id}>
+                    <h3>{request.name}</h3>
+                    <p>Phone: {request.phone}</p>
+                    <p>Service: {request.service}</p>
+                    <p>Date: {request.date}</p>
+                    <p>Time: {request.time}</p>
+                    <p>Notes: {request.notes || "None"}</p>
+                    <p>Status: Pending</p>
 
-  {activeTab === "history" && (
-    <>
-      {historyRequests.length === 0 ? (
-        <p>No declined appointments in your history.</p>
-      ) : (
-        historyRequests.map((request) => (
-          <div className="request-card" key={request.id}>
-            <h3>{request.name}</h3>
-            <p>Service: {request.service}</p>
-            <p>Date: {request.date}</p>
-            <p>Time: {request.time}</p>
-            <p>Status: Declined</p>
-          </div>
-        ))
-      )}
-    </>
-  )}
-</section>
+                    <div className="request-actions">
+                      <button
+                        onClick={() => updateStatus(request.id, "approved")}
+                      >
+                        Approve
+                      </button>
 
+                      <button
+                        onClick={() => updateStatus(request.id, "declined")}
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </>
+          )}
+
+          {activeTab === "confirmed" && (
+            <>
+              {confirmedRequests.length === 0 ? (
+                <p>No confirmed appointments.</p>
+              ) : (
+                confirmedRequests.map((request) => (
+                  <div className="request-card" key={request.id}>
+                    <h3>{request.name}</h3>
+                    <p>Phone: {request.phone}</p>
+                    <p>Service: {request.service}</p>
+                    <p>Date: {request.date}</p>
+                    <p>Time: {request.time}</p>
+                    <p>Status: Approved</p>
+                  </div>
+                ))
+              )}
+            </>
+          )}
+
+          {activeTab === "history" && (
+            <>
+              {historyRequests.length === 0 ? (
+                <p>No declined appointments in your history.</p>
+              ) : (
+                historyRequests.map((request) => (
+                  <div className="request-card" key={request.id}>
+                    <h3>{request.name}</h3>
+                    <p>Service: {request.service}</p>
+                    <p>Date: {request.date}</p>
+                    <p>Time: {request.time}</p>
+                    <p>Status: Declined</p>
+                  </div>
+                ))
+              )}
+            </>
+          )}
+        </section>
 
         {error && <p className="login-error">{error}</p>}
       </main>
