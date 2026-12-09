@@ -254,7 +254,7 @@ function App() {
     } catch (error) {
       console.error("Booking submission error:", error);
       setMessage(
-        "Something went wrong. Please try again or contact SS Beauty Zone."
+        "Something went wrong. Please try again or contact SS GLAM."
       );
     } finally {
       setSubmitting(false);
@@ -294,13 +294,13 @@ function handleStatusCheck(event) {
   return (
     <div className="app">
       <header className="header">
-        <img src={logo} alt="SS Beauty Zone" className="brand-logo" />
+        <img src={logo} alt="SS GLAM" className="brand-logo" />
         <p className="header-subtitle">Beauty for Every Occasion</p>
       </header>
 
       <main className="booking-container">
         <div className="booking-heading">
-          <p className="eyebrow">WELCOME TO SS BEAUTY ZONE</p>
+          <p className="eyebrow">WELCOME TO SS GLAM</p>
           <h1>Book Your Appointment</h1>
           <p>
             Choose your service, select an available date and time, and send
@@ -509,7 +509,7 @@ function handleStatusCheck(event) {
       </main>
 
       <footer className="footer">
-        <p>© SS Beauty Zone. All Rights Reserved.</p>
+        <p>©ssglam. All Rights Reserved.</p>
 
         <div className="social-links">
           <a

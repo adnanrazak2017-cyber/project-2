@@ -301,7 +301,7 @@ function OwnerDashboard() {
     return (
       <div className="dashboard">
         <main className="login-container">
-          <h1>SS Beauty Zone</h1>
+          <h1>SS GLAM</h1>
           <p>Owner Login</p>
 
           <form onSubmit={handleLogin} className="booking-form">
@@ -344,10 +344,10 @@ function OwnerDashboard() {
     <div className="dashboard">
       <header className="dashboard-header">
         <div className="owner-brand">
-          <img src={logo} alt="SS Beauty Zone Logo" className="owner-logo" />
+          <img src={logo} alt="SS GLAM Logo" className="owner-logo" />
 
           <div>
-            <h1>SS Beauty Zone</h1>
+            <h1>SS GLAM</h1>
             <p>Owner Dashboard</p>
           </div>
         </div>
