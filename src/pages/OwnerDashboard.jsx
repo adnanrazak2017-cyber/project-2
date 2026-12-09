@@ -15,7 +15,10 @@ import {
 import { auth, database } from "../firebase/config";
 import logo from "../assets/ss-beauty-zone.png";
 
-const OWNER_UID = "838cZmxMVGV6R3vQIDsHelKgR4V2";
+const OWNER_UIDS = [
+  "838cZmxMVGV6R3vQIDsHelKgR4V2",
+  "OiatG1Q8cCPBRiGSQYOtX0Rtg6X2",
+];
 
 function getToday() {
   const today = new Date();
@@ -104,7 +107,7 @@ function OwnerDashboard() {
       unsubscribeRequests = null;
       unsubscribeAvailability = null;
 
-      if (currentUser && currentUser.uid === OWNER_UID) {
+      if (currentUser && OWNER_UIDS.includes(currentUser.uid)) {
         setUser(currentUser);
         setError("");
 
