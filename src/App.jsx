@@ -1,7 +1,55 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 import logo from "./assets/ss-beauty-zone.png";
+import OwnerDashboard from "./pages/OwnerDashboard";
+import {
+  ref,
+  onValue,
+  push,
+  runTransaction,
+} from "firebase/database";
+import { database } from "./firebase/config";
+
+const WEEK_DAYS = 7;
+
+function getLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function generateTimeSlots(startTime, endTime) {
+  const slots = [];
+  let current = startTime;
+
+  while (true) {
+    const [hours, minutes] = current.split(":").map(Number);
+    const next = new Date(2000, 0, 1, hours + 1, minutes);
+    const nextTime = `${String(next.getHours()).padStart(2, "0")}:${String(
+      next.getMinutes()
+    ).padStart(2, "0")}`;
+
+    if (nextTime > endTime) break;
+
+    slots.push(current);
+    current = nextTime;
+  }
+
+  return slots;
+}
+
+function formatTime(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const date = new Date(2000, 0, 1, hours, minutes);
+
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function App() {
   const [form, setForm] = useState({
@@ -13,47 +61,158 @@ function App() {
     notes: "",
   });
 
+  const [availability, setAvailability] = useState({});
+  const [reservations, setReservations] = useState({});
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const availabilityRef = ref(database, "dailyAvailability");
+    const reservationsRef = ref(database, "slotReservations");
+
+    const unsubscribeAvailability = onValue(
+      availabilityRef,
+      (snapshot) => {
+        setAvailability(snapshot.val() || {});
+      }
+    );
+
+    const unsubscribeReservations = onValue(
+      reservationsRef,
+      (snapshot) => {
+        setReservations(snapshot.val() || {});
+      }
+    );
+
+    return () => {
+      unsubscribeAvailability();
+      unsubscribeReservations();
+    };
+  }, []);
+
+  if (window.location.pathname === "/owner") {
+    return <OwnerDashboard />;
+  }
+
+  const today = new Date();
+  const weekDates = Array.from({ length: WEEK_DAYS }, (_, index) => {
+    const date = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + index
+    );
+
+    return getLocalDate(date);
+  });
+
+  const availableDates = weekDates.filter(
+    (date) => availability[date]?.enabled === true
+  );
+
+  const selectedAvailability = form.date
+    ? availability[form.date]
+    : null;
+
+  const availableSlots = selectedAvailability?.enabled
+    ? generateTimeSlots(
+        selectedAvailability.startTime,
+        selectedAvailability.endTime
+      ).filter((time) => {
+        const slotId = `${form.date}_${time.replace(":", "-")}`;
+        const reservation = reservations[slotId];
+
+        return !reservation || reservation.status === "declined";
+      })
+    : [];
 
   function handleChange(event) {
     const { name, value } = event.target;
 
-    setForm((previous) => ({
-      ...previous,
+    setForm((previousForm) => ({
+      ...previousForm,
       [name]: value,
+      ...(name === "date" ? { time: "" } : {}),
     }));
+
+    setMessage("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    setMessage(
-      "This is a preview. Booking submission will be connected next."
-    );
+    setMessage("");
+
+    if (!form.date || !form.time) {
+      setMessage("Please select an available date and time.");
+      return;
+    }
+
+    const slotId = `${form.date}_${form.time.replace(":", "-")}`;
+    setSubmitting(true);
+    setMessage("Submitting your appointment request...");
+
+    try {
+      const reservationRef = ref(database, `slotReservations/${slotId}`);
+
+      const result = await runTransaction(reservationRef, (currentData) => {
+        if (
+          currentData === null ||
+          currentData.status === "declined"
+        ) {
+          return {
+            date: form.date,
+            time: form.time,
+            status: "pending",
+          };
+        }
+
+        return;
+      });
+
+      if (!result.committed) {
+        setMessage("Sorry, this time slot has just been reserved. Please choose another time.");
+        return;
+      }
+
+      const bookingData = {
+        ...form,
+        status: "pending",
+        createdAt: Date.now(),
+      };
+
+      await push(ref(database, "bookingRequests"), bookingData);
+
+      setMessage("Your appointment request has been submitted successfully!");
+
+      setForm({
+        name: "",
+        phone: "",
+        service: "",
+        date: "",
+        time: "",
+        notes: "",
+      });
+    } catch (error) {
+      console.error("Booking submission error:", error);
+      setMessage("Something went wrong. Please try again or contact SS Beauty Zone.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <div className="app">
       <header className="header">
-        <img
-          src={logo}
-          alt="SS Beauty Zone Logo"
-          className="brand-logo"
-        />
-
-        <span className="header-subtitle">
-          Makeup & Lash Services
-        </span>
+        <img src={logo} alt="SS Beauty Zone" className="brand-logo" />
+        <p className="header-subtitle">Beauty for Every Occasion</p>
       </header>
 
       <main className="booking-container">
         <div className="booking-heading">
           <p className="eyebrow">WELCOME TO SS BEAUTY ZONE</p>
-
-          <h1>Book Your Beauty Appointment</h1>
-
+          <h1>Book Your Appointment</h1>
           <p>
-            Select your preferred appointment date and time
-            and tell us a little about the service you need.
+            Choose your service, select an available date and time, and send
+            your appointment request.
           </p>
         </div>
 
@@ -61,31 +220,31 @@ function App() {
           <div className="form-group">
             <label htmlFor="name">Full Name</label>
             <input
-              type="text"
               id="name"
               name="name"
-              placeholder="Enter your full name"
+              type="text"
               value={form.name}
               onChange={handleChange}
+              placeholder="Enter your full name"
               required
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="phone">Contact Number</label>
+            <label htmlFor="phone">Phone Number</label>
             <input
-              type="tel"
               id="phone"
               name="phone"
-              placeholder="Enter your phone number"
+              type="tel"
               value={form.phone}
               onChange={handleChange}
+              placeholder="Enter your phone number"
               required
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="service">Service Type</label>
+            <label htmlFor="service">Choose a Service</label>
             <select
               id="service"
               name="service"
@@ -102,56 +261,94 @@ function App() {
             </select>
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="date">Appointment Date</label>
-              <input
-                type="date"
-                id="date"
-                name="date"
-                value={form.date}
-                onChange={handleChange}
-                required
-              />
-            </div>
+          <div className="form-group">
+            <label>Available Dates</label>
 
+            {availableDates.length === 0 ? (
+              <p>No appointment dates are available this week. Please check again later.</p>
+            ) : (
+              <div className="available-date-list">
+                {availableDates.map((date) => (
+                  <button
+                    key={date}
+                    type="button"
+                    className={`date-option ${
+                      form.date === date ? "selected" : ""
+                    }`}
+                    onClick={() => {
+                      setForm((previousForm) => ({
+                        ...previousForm,
+                        date,
+                        time: "",
+                      }));
+                      setMessage("");
+                    }}
+                  >
+                    {new Date(`${date}T12:00:00`).toLocaleDateString(
+                      "en-US",
+                      {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                      }
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {form.date && (
             <div className="form-group">
-              <label htmlFor="time">Preferred Time</label>
-              <input
-                type="time"
+              <label htmlFor="time">Available Appointment Times</label>
+
+              <select
                 id="time"
                 name="time"
                 value={form.time}
                 onChange={handleChange}
                 required
-              />
+              >
+                <option value="">Choose an available time</option>
+                {availableSlots.map((time) => (
+                  <option key={time} value={time}>
+                    {formatTime(time)}
+                  </option>
+                ))}
+              </select>
+
+              {availableSlots.length === 0 && (
+                <p>No appointment times remain for this date.</p>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="form-group">
-            <label htmlFor="notes">Additional Notes</label>
+            <label htmlFor="notes">Additional Notes (Optional)</label>
             <textarea
               id="notes"
               name="notes"
-              rows="4"
-              placeholder="Tell us more about the makeup or lash service you need..."
               value={form.notes}
               onChange={handleChange}
+              placeholder="Any additional information?"
+              rows="4"
             />
           </div>
 
-          <button type="submit" className="submit-button">
-            Submit Appointment Request
+          <button
+            type="submit"
+            className="submit-button"
+            disabled={submitting}
+          >
+            {submitting ? "Submitting..." : "Submit Appointment Request"}
           </button>
 
-          {message && (
-            <p className="form-message">{message}</p>
-          )}
+          {message && <p className="form-message">{message}</p>}
         </form>
       </main>
 
       <footer className="footer">
-        © SS Beauty Zone · All rights reserved
+        <p>© SS Beauty Zone. All Rights Reserved.</p>
       </footer>
     </div>
   );
