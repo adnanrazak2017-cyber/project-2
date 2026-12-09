@@ -7,6 +7,7 @@ import {
   ref,
   onValue,
   push,
+  set,
   runTransaction,
 } from "firebase/database";
 import { database } from "./firebase/config";
@@ -66,6 +67,13 @@ function App() {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const [lookupReference, setLookupReference] = useState("");
+  const [checkedReference, setCheckedReference] = useState("");
+  const [lookupStatus, setLookupStatus] = useState("");
+  const [lookupMessage, setLookupMessage] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [bookingReference, setBookingReference] = useState("");
+
   useEffect(() => {
     const availabilityRef = ref(database, "dailyAvailability");
     const reservationsRef = ref(database, "slotReservations");
@@ -90,11 +98,43 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!checkedReference) return;
+
+    const statusRef = ref(
+      database,
+      `statusLookup/${checkedReference}`
+    );
+
+    const unsubscribe = onValue(
+      statusRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          setLookupStatus(snapshot.val().status || "");
+          setLookupMessage("");
+        } else {
+          setLookupStatus("");
+          setLookupMessage("No appointment was found with that reference number.");
+        }
+
+        setChecking(false);
+      },
+      () => {
+        setLookupStatus("");
+        setLookupMessage("Unable to check your appointment. Please try again.");
+        setChecking(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [checkedReference]);
+
   if (window.location.pathname === "/owner") {
     return <OwnerDashboard />;
   }
 
   const today = new Date();
+
   const weekDates = Array.from({ length: WEEK_DAYS }, (_, index) => {
     const date = new Date(
       today.getFullYear(),
@@ -140,6 +180,7 @@ function App() {
   async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
+    setBookingReference("");
 
     if (!form.date || !form.time) {
       setMessage("Please select an available date and time.");
@@ -147,6 +188,7 @@ function App() {
     }
 
     const slotId = `${form.date}_${form.time.replace(":", "-")}`;
+
     setSubmitting(true);
     setMessage("Submitting your appointment request...");
 
@@ -169,9 +211,14 @@ function App() {
       });
 
       if (!result.committed) {
-        setMessage("Sorry, this time slot has just been reserved. Please choose another time.");
+        setMessage(
+          "Sorry, this time slot has just been reserved. Please choose another time."
+        );
         return;
       }
+
+      const requestRef = push(ref(database, "bookingRequests"));
+      const reference = requestRef.key;
 
       const bookingData = {
         ...form,
@@ -179,9 +226,22 @@ function App() {
         createdAt: Date.now(),
       };
 
-      await push(ref(database, "bookingRequests"), bookingData);
+      await Promise.all([
+        set(requestRef, bookingData),
+        set(ref(database, `statusLookup/${reference}`), {
+          status: "pending",
+        }),
+      ]);
 
-      setMessage("Your appointment request has been submitted successfully!");
+      setBookingReference(reference);
+      setLookupReference(reference);
+      setCheckedReference(reference);
+      setLookupStatus("pending");
+      setLookupMessage("");
+
+      setMessage(
+        "Your appointment request has been submitted successfully!"
+      );
 
       setForm({
         name: "",
@@ -193,10 +253,42 @@ function App() {
       });
     } catch (error) {
       console.error("Booking submission error:", error);
-      setMessage("Something went wrong. Please try again or contact SS Beauty Zone.");
+      setMessage(
+        "Something went wrong. Please try again or contact SS Beauty Zone."
+      );
     } finally {
       setSubmitting(false);
     }
+  }
+
+  
+function handleStatusCheck(event) {
+  event.preventDefault();
+
+  const reference = lookupReference.trim();
+
+  if (!reference) {
+    setLookupMessage("Please enter your booking reference number.");
+    return;
+  }
+
+  if (reference === checkedReference) {
+    setChecking(false);
+    return;
+  }
+
+  setLookupStatus("");
+  setLookupMessage("");
+  setChecking(true);
+  setCheckedReference(reference);
+}
+
+
+  function getStatusLabel(status) {
+    if (status === "approved") return "Accepted";
+    if (status === "declined") return "Declined";
+    if (status === "pending") return "Pending";
+    return "";
   }
 
   return (
@@ -265,7 +357,10 @@ function App() {
             <label>Available Dates</label>
 
             {availableDates.length === 0 ? (
-              <p>No appointment dates are available this week. Please check again later.</p>
+              <p>
+                No appointment dates are available this week. Please check
+                again later.
+              </p>
             ) : (
               <div className="available-date-list">
                 {availableDates.map((date) => (
@@ -344,11 +439,111 @@ function App() {
           </button>
 
           {message && <p className="form-message">{message}</p>}
+
+          {bookingReference && (
+            <div className="booking-reference-box">
+              <h3>Your Booking Reference</h3>
+              <p>Keep this number safe. You will need it to check your appointment status.</p>
+              <strong>{bookingReference}</strong>
+            </div>
+          )}
         </form>
+
+        <section className="status-checker">
+          <div className="status-checker-heading">
+            <p className="eyebrow">BOOKING UPDATES</p>
+            <h2>Check Your Appointment Status</h2>
+            <p>
+              Enter the booking reference you received after submitting your
+              appointment request.
+            </p>
+          </div>
+
+          <form onSubmit={handleStatusCheck}>
+            <div className="form-group">
+              <label htmlFor="booking-reference">Booking Reference</label>
+              <input
+                id="booking-reference"
+                type="text"
+                value={lookupReference}
+                onChange={(event) => setLookupReference(event.target.value)}
+                placeholder="Enter your booking reference"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="submit-button"
+              disabled={checking}
+            >
+              {checking ? "Checking..." : "Check Appointment"}
+            </button>
+          </form>
+
+          {lookupMessage && (
+            <p className="status-message status-error">{lookupMessage}</p>
+          )}
+
+          {lookupStatus && (
+            <div className="status-result">
+              <p>Your appointment status:</p>
+              <span className={`status-badge status-${lookupStatus}`}>
+                {getStatusLabel(lookupStatus)}
+              </span>
+
+              {lookupStatus === "pending" && (
+                <p>Your request is waiting for the owner's response.</p>
+              )}
+
+              {lookupStatus === "approved" && (
+                <p>Great news! Your appointment has been accepted.</p>
+              )}
+
+              {lookupStatus === "declined" && (
+                <p>Your appointment request was declined. Please contact us if you need assistance.</p>
+              )}
+            </div>
+          )}
+        </section>
       </main>
 
       <footer className="footer">
         <p>© SS Beauty Zone. All Rights Reserved.</p>
+
+        <div className="social-links">
+          <a
+            href="https://www.instagram.com/ss_glam213?fqnt=MXB2dzJqeGN2bDZxcw=="
+            target="_blank"
+            rel="noreferrer"
+          >
+            Instagram
+          </a>
+
+          <a
+            href="https://snapchat.com/t/6O0KAfj3"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Snapchat
+          </a>
+
+          <a
+            href="https://www.tiktok.com/@ss_glam?_r=1&_t=ZP-9C5AiCSsEPt"
+            target="_blank"
+            rel="noreferrer"
+          >
+            TikTok
+          </a>
+
+          <a
+            href="https://l.instagram.com/?u=https%3A%2F%2Fwa.me%2F233267777895%2F&e=AUBidtjWQg7YzdUYEZS3cMxGD7MoPsKEn_cukn4E_bpCvGKAD_p_SrQYjY41uBUuDRd5ZWKtVZWjfr1Izam56K5AKbHiuCvm97tiHc_fHC39nPdmk-Zn38qhPQjbKGzcNIrNnubJKZyDCtcvU0AcFZEFWTXsseyN1J63m8nBycg"
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp
+          </a>
+        </div>
       </footer>
     </div>
   );
