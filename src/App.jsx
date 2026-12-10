@@ -361,10 +361,11 @@ function handleStatusCheck(event) {
               required
             >
               <option value="">Select a service</option>
-              <option value="Makeup">Makeup</option>
-              <option value="Lash Service">Lash Service</option>
+              <option value="Makeup Walk In">Makeup</option>
+              <option value="Makeup Home Service">Home Service</option>
+              <option value="Lashes Walk In">Lash Service</option>
+              <option value="Lashes Home Service">Lash Service</option>
               <option value="Bridal Makeup">Bridal Makeup</option>
-              <option value="Home Service">Home Service</option>
               <option value="Other">Other</option>
             </select>
           </div>
