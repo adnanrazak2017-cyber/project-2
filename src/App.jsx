@@ -233,6 +233,22 @@ function App() {
         }),
       ]);
 
+      try {
+        const emailResponse = await fetch("/api/send-booking-email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(bookingData),
+        });
+
+        if (!emailResponse.ok) {
+          console.error("Booking was saved, but email notification failed.");
+        }
+      } catch (emailError) {
+        console.error("Email notification error:", emailError);
+      }
+
       setBookingReference(reference);
       setLookupReference(reference);
       setCheckedReference(reference);
